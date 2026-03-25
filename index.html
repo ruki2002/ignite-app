@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IGNITE">
+<title>IGNITE — AI Personal Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;500&display=swap" rel="stylesheet">
+
+<!-- PWA Manifest (inline) -->
+
+<script>
+const manifestData = {
+  name: "IGNITE — AI Personal Trainer",
+  short_name: "IGNITE",
+  description: "あなた専属のAIパーソナルトレーナー",
+  start_url: ".",
+  display: "standalone",
+  background_color: "#000000",
+  theme_color: "#000000",
+  orientation: "portrait",
+  icons: [
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' fill='%23000'/><text x='96' y='130' font-family='Arial Black' font-size='80' fill='white' text-anchor='middle'>I</text></svg>", sizes: "192x192", type: "image/svg+xml" }
+  ]
+};
+const blob = new Blob([JSON.stringify(manifestData)], {type:'application/json'});
+const manifestURL = URL.createObjectURL(blob);
+document.addEventListener('DOMContentLoaded', () => {
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = manifestURL;
+  document.head.appendChild(link);
+});
+</script>
+
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html{height:100%;height:-webkit-fill-available;}
+  body{
+    font-family:'Noto Sans JP',sans-serif;color:#f0f0f0;
+    background:#000;
+    height:100dvh;
+    overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  ::-webkit-scrollbar{width:3px;} ::-webkit-scrollbar-thumb{background:#222;border-radius:2px;}
+
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+  @keyframes popIn{0%{opacity:0;transform:scale(.9);}70%{transform:scale(1.02);}100%{opacity:1;transform:scale(1);}}
+  @keyframes dotBounce{0%,80%,100%{transform:translateY(0);}40%{transform:translateY(-6px);}}
+  @keyframes flicker{0%,100%{opacity:1;}93%{opacity:.7;}94%{opacity:1;}97%{opacity:.85;}}
+  @keyframes slideDown{from{opacity:0;transform:translateY(-10px) translateX(-50%);}to{opacity:1;transform:translateY(0) translateX(-50%);}}
+
+  /* ── Layout ── */
+  #app{
+    display:flex;flex-direction:column;
+    width:100%;max-width:500px;margin:0 auto;
+    background:#0a0a0a;
+    border-left:1px solid #1c1c1c;border-right:1px solid #1c1c1c;
+    height:100%;
+    position:fixed;top:0;left:50%;transform:translateX(-50%);
+  }
+  #header{
+    background:#000;border-bottom:1px solid #1a1a1a;
+    padding:12px 16px;
+    padding-top:max(12px, env(safe-area-inset-top));
+    display:flex;align-items:center;gap:12px;
+    flex-shrink:0;
+  }
+  #tabs{display:flex;background:#000;border-bottom:1px solid #1a1a1a;flex-shrink:0;}
+  #content{flex:1;overflow:hidden;position:relative;min-height:0;}
+  #footer-space{height:env(safe-area-inset-bottom,0px);flex-shrink:0;background:#000;}
+
+  /* ── Views ── */
+  #view-onboard,#view-chat,#view-log,#view-rm,#view-reminder{
+    position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;
+  }
+  #view-chat{display:none;flex-direction:column;overflow:hidden;}
+  #view-chat #chat-messages{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px;}
+  /* ── Tabs ── */
+  .tab-btn{flex:1;background:none;border:none;border-bottom:2px solid transparent;padding:11px 4px;font-size:10px;font-family:inherit;letter-spacing:.5px;cursor:pointer;transition:all .2s;color:#333;display:flex;flex-direction:column;align-items:center;gap:2px;}
+  .tab-btn.active{color:#fff;border-bottom-color:#fff;}
+  .tab-icon{font-size:16px;}
+
+  /* ── Notification ── */
+  .notif{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;z-index:9999;animation:slideDown .3s ease;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.5);}
+
+  /* ── Onboarding ── */
+  #onboard{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;}
+  .ob-card{background:#0f0f0f;border:1px solid #1c1c1c;border-radius:20px;width:100%;max-width:400px;overflow:hidden;}
+  .ob-input{width:100%;background:#111;border:1px solid #222;border-radius:12px;padding:14px 18px;font-size:16px;font-family:inherit;color:#fff;outline:none;transition:border-color .2s;}
+  .ob-input:focus{border-color:#fff;} .ob-input::placeholder{color:#2a2a2a;}
+  .ob-btn{width:100%;background:#fff;color:#000;border:none;border-radius:12px;padding:14px;font-size:14px;font-family:'Bebas Neue',sans-serif;letter-spacing:3px;cursor:pointer;}
+  .skip-btn{background:none;border:none;color:#2a2a2a;font-size:12px;cursor:pointer;width:100%;margin-top:10px;font-family:inherit;letter-spacing:1px;padding:6px;}
+
+  /* ── Chat ── */
+  #chat-messages{padding:16px;display:flex;flex-direction:column;gap:12px;}
+  .bubble-ai{background:#111;border:1px solid #1c1c1c;color:#e0e0e0;border-radius:16px 16px 16px 4px;padding:12px 15px;font-size:14px;line-height:1.75;white-space:pre-wrap;max-width:85%;animation:popIn .2s ease both;}
+  .bubble-user{background:#fff;color:#000;border-radius:16px 16px 4px 16px;padding:12px 15px;font-size:14px;line-height:1.7;max-width:85%;align-self:flex-end;animation:popIn .2s ease both;font-weight:500;}
+  #chat-input-row{display:flex;gap:8px;padding:10px 14px 10px;border-top:1px solid #1a1a1a;background:#0a0a0a;flex-shrink:0;}
+  #chat-input{flex:1;background:#111;border:1px solid #222;border-radius:12px;padding:11px 14px;font-size:14px;font-family:inherit;color:#fff;outline:none;}
+  #chat-input:focus{border-color:#fff;}
+  #chat-input::placeholder{color:#2a2a2a;}
+  #chat-send{background:#fff;border:none;border-radius:12px;width:44px;height:44px;font-size:16px;color:#000;font-weight:700;cursor:pointer;flex-shrink:0;}
+  #chat-send:disabled{background:#1c1c1c;color:#333;}
+  .quick-chips{display:flex;gap:6px;overflow-x:auto;padding:6px 14px;scrollbar-width:none;flex-shrink:0;}
+  .quick-chips::-webkit-scrollbar{display:none;}
+  .q-chip{background:transparent;border:1px solid #222;border-radius:20px;padding:6px 12px;font-size:11px;color:#444;cursor:pointer;font-family:inherit;white-space:nowrap;}
+  .dot{display:inline-block;width:6px;height:6px;background:#444;border-radius:50%;margin:0 2px;animation:dotBounce 1.2s ease infinite;}
+  .dot:nth-child(2){animation-delay:.15s;} .dot:nth-child(3){animation-delay:.3s;}
+  .profile-bar{background:#0a0a0a;border-bottom:1px solid #161616;padding:6px 16px;display:flex;gap:12px;font-size:11px;color:#444;overflow-x:auto;flex-shrink:0;}
+
+  /* ── Log / Forms ── */
+  .section-pad{padding:16px;}
+  .f-label{font-size:10px;color:#444;letter-spacing:1px;margin-bottom:5px;display:block;text-transform:uppercase;}
+  .f-input{width:100%;background:#111;border:1px solid #1e1e1e;border-radius:8px;padding:10px 12px;font-size:14px;font-family:inherit;color:#fff;outline:none;}
+  .f-input:focus{border-color:#444;} .f-input::placeholder{color:#2a2a2a;}
+  .btn-white{background:#fff;color:#000;border:none;border-radius:10px;padding:10px 16px;font-size:12px;font-family:'Bebas Neue',sans-serif;letter-spacing:3px;cursor:pointer;}
+  .btn-ghost{background:transparent;color:#444;border:1px solid #222;border-radius:10px;padding:8px 14px;font-size:11px;font-family:inherit;cursor:pointer;}
+  .log-item{background:#0f0f0f;border:1px solid #1a1a1a;border-radius:10px;padding:13px;margin-bottom:8px;animation:fadeUp .2s ease;}
+  .del-btn{background:none;border:none;color:#2a2a2a;cursor:pointer;font-size:13px;padding:4px;flex-shrink:0;}
+  .del-btn:hover{color:#888;}
+  .cat-chip{border-radius:20px;padding:5px 12px;font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap;border:1px solid #1c1c1c;background:transparent;color:#444;}
+  .cat-chip.active{background:#fff;color:#000;border-color:#fff;}
+  .ex-chip{background:#111;border:1px solid #1c1c1c;border-radius:8px;padding:8px 12px;font-size:12px;color:#ccc;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;}
+  .ex-chip.selected{background:#fff;color:#000;border-color:#fff;}
+
+  /* ── Calendar ── */
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;}
+  .cal-day{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;border:1px solid transparent;transition:all .15s;}
+  .cal-day.has-log{background:#1e1e1e;}
+  .cal-day.today{border-color:#444;}
+  .cal-day.selected{background:#fff;border-color:#fff;}
+  .cal-num{font-size:12px;color:#2a2a2a;font-weight:400;}
+  .cal-day.has-log .cal-num{color:#ddd;font-weight:600;}
+  .cal-day.today .cal-num{color:#fff;font-weight:600;}
+  .cal-day.selected .cal-num{color:#000;}
+  .cal-dot{width:5px;height:5px;border-radius:50%;background:#fff;margin-top:2px;opacity:.9;}
+
+  /* ── Memory tag ── */
+  .mem-tag{display:inline-flex;align-items:center;gap:3px;font-size:9px;background:#1a1a1a;color:#555;border-radius:4px;padding:2px 6px;letter-spacing:1px;}
+
+  /* ── RM Calculator ── */
+  .rm-result{background:#0f0f0f;border:1px solid #1c1c1c;border-radius:12px;padding:16px;margin-bottom:14px;animation:fadeUp .2s ease;}
+  .rm-big{font-size:44px;font-family:'Bebas Neue',sans-serif;letter-spacing:2px;color:#fff;line-height:1;}
+  .rm-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:12px;}
+  .rm-cell{background:#111;border:1px solid #1a1a1a;border-radius:8px;padding:7px 4px;text-align:center;}
+  .rm-cell.top{background:#1e1e1e;border-color:#333;}
+
+  /* ── Reminder ── */
+  .status-card{border-radius:10px;padding:14px;margin-bottom:14px;display:flex;align-items:center;gap:12px;}
+  /* ── Profile Modal ── */
+  #profile-modal{backdrop-filter:blur(4px);}
+  #install-bar{pointer-events:auto;}
+</style>
+
+</head>
+<body>
+
+<div id="app">
+  <div id="header" style="display:none;">
+    <svg width="80" height="24" viewBox="0 0 80 24" style="flex-shrink:0;animation:flicker 7s ease infinite;">
+      <defs><linearGradient id="hg" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#fff"/><stop offset="55%" stop-color="#ccc"/><stop offset="100%" stop-color="#3a3a3a"/></linearGradient></defs>
+      <text x="0" y="19" font-family="'Bebas Neue'" font-size="21" fill="url(#hg)" letter-spacing="3">IGNITE</text>
+    </svg>
+    <div style="flex:1;" id="header-sub"></div>
+    <button onclick="updateHeader()" style="background:none;border:none;color:#2a2a2a;font-size:11px;cursor:pointer;font-family:inherit;padding:4px;"></button>
+  </div>
+
+  <div id="tabs" style="display:none;">
+    <button class="tab-btn active" onclick="switchTab(0)" id="tab0"><span class="tab-icon">💬</span>チャット</button>
+    <button class="tab-btn" onclick="switchTab(1)" id="tab1"><span class="tab-icon">📋</span>記録</button>
+    <button class="tab-btn" onclick="switchTab(2)" id="tab2"><span class="tab-icon">💪</span>RM計算</button>
+    <button class="tab-btn" onclick="switchTab(3)" id="tab3"><span class="tab-icon">🔔</span>リマインダー</button>
+  </div>
+
+  <div id="content">
+    <!-- Onboarding -->
+    <div id="view-onboard" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;">
+      <div style="text-align:center;margin-bottom:28px;">
+        <svg width="200" height="52" viewBox="0 0 200 52" style="animation:flicker 6s ease infinite;">
+          <defs><linearGradient id="og" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#fff"/><stop offset="55%" stop-color="#ccc"/><stop offset="100%" stop-color="#3a3a3a"/></linearGradient></defs>
+          <text x="100" y="42" font-family="'Bebas Neue'" font-size="46" fill="url(#og)" letter-spacing="6" text-anchor="middle">IGNITE</text>
+        </svg>
+        <div style="font-size:11px;color:#333;letter-spacing:3px;text-transform:uppercase;margin-top:6px;">AI Personal Trainer</div>
+      </div>
+      <div style="background:#0f0f0f;border:1px solid #1c1c1c;border-radius:20px;width:100%;max-width:400px;overflow:hidden;">
+        <div id="ob-progress" style="display:flex;gap:4px;padding:16px 20px 0;"></div>
+        <div style="padding:18px 20px 24px;">
+          <div id="ob-step-num" style="font-size:11px;color:#333;margin-bottom:8px;letter-spacing:2px;"></div>
+          <div id="ob-question" style="font-size:16px;font-weight:500;color:#e0e0e0;margin-bottom:16px;line-height:1.6;"></div>
+          <input class="ob-input" id="ob-input" placeholder="" onkeydown="if(event.key==='Enter')obNext()">
+          <div style="height:12px;"></div>
+          <button class="ob-btn" onclick="obNext()" id="ob-btn">NEXT →</button>
+          <button class="skip-btn" onclick="obSkip()">スキップ</button>
+        </div>
+      </div>
+    </div>
+
+```
+<!-- Chat -->
+<div id="view-chat" style="display:none;height:100%;flex-direction:column;">
+  <div class="profile-bar" id="profile-bar" onclick="toggleProfilePanel()" style="cursor:pointer;user-select:none;"></div>
+  <div id="profile-panel" style="display:none;background:#0c0c0c;border-bottom:1px solid #1a1a1a;padding:14px 16px;animation:fadeUp .2s ease;">
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
+      ${[['name','名前','例：田中 太郎'],['goal','目標','例：体脂肪を落とす…'],['level','経験レベル','例：完全初心者・週3回以上'],['concern','悩み・注意点','例：腰痛持ち、特になし…']].map(([k,l,p])=>`
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:10px;color:#333;letter-spacing:1px;width:60px;flex-shrink:0;text-transform:uppercase;">${l}</span>
+        <input class="f-input" id="pe-${k}" placeholder="${p}" style="font-size:13px;flex:1;">
+      </div>`).join('')}
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button onclick="saveProfileEdit()" style="flex:1;background:#fff;color:#000;border:none;border-radius:10px;padding:10px;font-size:12px;font-family:'Bebas Neue',sans-serif;letter-spacing:3px;cursor:pointer;">SAVE</button>
+      <button onclick="resetAll()" style="background:none;border:1px solid #1c1c1c;border-radius:10px;padding:10px 14px;font-size:11px;color:#333;cursor:pointer;font-family:inherit;">リセット</button>
+    </div>
+  </div>
+  <div id="chat-messages" style="flex:1;overflow-y:auto;">
+  <div class="quick-chips" id="quick-chips"></div>
+  <div id="chat-input-row">
+    <input id="chat-input" placeholder="何でも聞いて" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}">
+    <button id="chat-send" onclick="sendChat()">↑</button>
+  </div>
+</div>
+
+<!-- Log -->
+<div id="view-log" style="display:none;padding:16px;"></div>
+
+<!-- RM Calculator -->
+<div id="view-rm" style="display:none;padding:16px;"></div>
+
+<!-- Reminder -->
+<div id="view-reminder" style="display:none;padding:16px;"></div>
+```
+
+  </div>
+  <div id="footer-space"></div>
+</div>
+
+<script>
+// ── Constants ──────────────────────────────────────────────────────────────────
+const API_KEY_HEADER = "Content-Type";
+const DEFAULT_EXERCISES = {
+  "胸":["ベンチプレス","インクラインベンチプレス","ダンベルフライ","ケーブルクロスオーバー","ディップス"],
+  "背中":["デッドリフト","懸垂","ラットプルダウン","ベントオーバーロウ","シーテッドロウ"],
+  "肩":["ショルダープレス","サイドレイズ","フロントレイズ","リアデルトフライ","アーノルドプレス"],
+  "腕（二頭・三頭）":["バーベルカール","ダンベルカール","ハンマーカール","トライセプスエクステンション","ケーブルプッシュダウン"],
+  "脚・臀部":["スクワット","レッグプレス","ランジ","レッグカール","ヒップスラスト","カーフレイズ"],
+  "腹筋":["クランチ","レッグレイズ","プランク","ロシアンツイスト","アブローラー"],
+  "有酸素":["ランニング","ウォーキング","サイクリング","縄跳び","水泳","エリプティカル"],
+};
+const OB_STEPS = [
+  {key:"name", q:"まず、お名前を教えてください！", ph:"例：田中 太郎"},
+  {key:"goal", q:"あなたの一番の目標は何ですか？", ph:"例：体脂肪を落とす、筋肉をつける…"},
+  {key:"level", q:"トレーニング経験はどのくらいですか？", ph:"例：完全初心者・週1〜2回・週3回以上"},
+  {key:"concern", q:"体の悩みや気になることはありますか？（任意）", ph:"例：腰痛持ち、肩が弱い、特になし…"},
+];
+
+// ── State ──────────────────────────────────────────────────────────────────────
+let profile=null, messages=[], logs=[], reminders=[], exercises={...DEFAULT_EXERCISES};
+let lastTrained=null, currentTab=0, obStep=0, obAnswers={};
+let logForm={date:today(),category:"",exercise:"",sets:"",reps:"",weight:"",memo:""};
+let logView="calendar", calYear=new Date().getFullYear(), calMonth=new Date().getMonth(), selectedDate=null;
+let showLogForm=false, showAddCat=false, showRemForm=false;
+let aiLoading=false;
+let rmMode="estimate";
+
+function today(){return new Date().toISOString().slice(0,10);}
+
+// ── Storage ────────────────────────────────────────────────────────────────────
+const DB = {
+  get: k => { try{ const v=localStorage.getItem("ignite_"+k); return v?JSON.parse(v):null; }catch{return null;} },
+  set: (k,v) => { try{ localStorage.setItem("ignite_"+k, JSON.stringify(v)); }catch{} },
+  del: k => { try{ localStorage.removeItem("ignite_"+k); }catch{} },
+};
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  profile   = DB.get("profile");
+  messages  = DB.get("history")   || [];
+  logs      = DB.get("logs")      || [];
+  reminders = DB.get("reminders") || [];
+  lastTrained = DB.get("last_trained");
+  const ex = DB.get("exercises");
+  if(ex) exercises = ex;
+
+  if(profile) {
+    showApp();
+    if(lastTrained){
+      const d = Math.floor((Date.now()-new Date(lastTrained).getTime())/86400000);
+      const triggered = reminders.filter(r=>d>=r.days);
+      if(triggered.length>0) showNotif(triggered[0].message||`${d}日間トレーニングしていません！🔥`);
+    }
+  } else {
+    showOnboard();
+  }
+
+  // Service Worker
+  if('serviceWorker' in navigator){
+    const sw = `
+      self.addEventListener('fetch', e => e.respondWith(fetch(e.request).catch(()=>new Response('offline'))));
+    `;
+    const blob = new Blob([sw],{type:'text/javascript'});
+    navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+  }
+
+  // iOS install prompt - more prominent
+  if(window.navigator.standalone===false && /iPhone|iPad|iPod/.test(navigator.userAgent)){
+    setTimeout(()=>{
+      const bar = document.createElement('div');
+      bar.id='install-bar';
+      bar.innerHTML = `<div style="position:fixed;bottom:0;left:0;right:0;background:#111;border-top:1px solid #333;padding:14px 16px 28px;z-index:9998;animation:fadeUp .3s ease;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:40px;height:40px;background:#000;border:1px solid #333;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <span style="font-size:20px;font-family:'Bebas Neue',sans-serif;color:#fff;">I</span>
+          </div>
+          <div style="flex:1;">
+            <div style="font-size:13px;font-weight:600;color:#e0e0e0;margin-bottom:2px;">ホーム画面に追加してアプリとして使う</div>
+            <div style="font-size:11px;color:#555;">Safariの <b style="color:#888">□↑ 共有</b> → <b style="color:#888">ホーム画面に追加</b></div>
+          </div>
+          <button onclick="document.getElementById('install-bar').remove()" style="background:none;border:none;color:#444;font-size:20px;cursor:pointer;padding:4px;flex-shrink:0;">✕</button>
+        </div>
+      </div>`;
+      document.body.appendChild(bar);
+    }, 2000);
+  }
+});
+
+function saveProfileEdit(){
+  const newProfile = {
+    name:    document.getElementById('pe-name')?.value.trim()    || profile?.name    || '未設定',
+    goal:    document.getElementById('pe-goal')?.value.trim()    || profile?.goal    || '未設定',
+    level:   document.getElementById('pe-level')?.value.trim()   || profile?.level   || '未設定',
+    concern: document.getElementById('pe-concern')?.value.trim() || '未設定',
+  };
+  profile = newProfile;
+  DB.set("profile", profile);
+  profilePanelOpen = false;
+  document.getElementById('profile-panel').style.display='none';
+  updateHeader();
+  renderProfileBar();
+  showNotif("プロフィールを更新しました ✓");
+}
+function openProfileEdit(){ toggleProfilePanel(); }
+function closeProfileEdit(){
+  profilePanelOpen = false;
+  const p = document.getElementById('profile-panel');
+  if(p) p.style.display='none';
+  renderProfileBar();
+}
+
+// ── Onboarding ─────────────────────────────────────────────────────────────────
+function showOnboard(){
+  document.getElementById('view-onboard').style.display='flex';
+  document.getElementById('view-chat').style.display='none';
+  renderObStep();
+}
+function renderObStep(){
+  const s = OB_STEPS[obStep];
+  const prog = document.getElementById('ob-progress');
+  prog.innerHTML = OB_STEPS.map((_,i)=>`<div style="flex:1;height:2px;border-radius:1px;background:${i<=obStep?'#fff':'#1c1c1c'};transition:background .3s;"></div>`).join('');
+  document.getElementById('ob-step-num').textContent = `${obStep+1} / ${OB_STEPS.length}`;
+  document.getElementById('ob-question').textContent = s.q;
+  const inp = document.getElementById('ob-input');
+  inp.placeholder = s.ph; inp.value = '';
+  setTimeout(()=>inp.focus(), 100);
+  document.getElementById('ob-btn').textContent = obStep < OB_STEPS.length-1 ? 'NEXT →' : 'START IGNITE 🔥';
+}
+function obNext(){
+  const val = document.getElementById('ob-input').value.trim();
+  obAnswers[OB_STEPS[obStep].key] = val || '未設定';
+  if(obStep < OB_STEPS.length-1){ obStep++; renderObStep(); }
+  else { finishOnboard(); }
+}
+function obSkip(){ obAnswers[OB_STEPS[obStep].key]='未設定'; obNext(); }
+function finishOnboard(){
+  profile = obAnswers;
+  DB.set("profile", profile);
+  const g = {role:"assistant", content:`はじめまして、${profile.name}さん！私はIGNITE、あなた専属のAIトレーナーです 🔥\n\n目標は「${profile.goal}」ですね。一緒に絶対達成しましょう！`};
+  messages = [g]; DB.set("history", messages);
+  showApp();
+}
+
+// ── App ────────────────────────────────────────────────────────────────────────
+function showApp(){
+  document.getElementById('view-onboard').style.display='none';
+  document.getElementById('header').style.display='flex';
+  document.getElementById('tabs').style.display='flex';
+  updateHeader();
+  switchTab(0);
+}
+function updateHeader(){
+  const d = lastTrained ? Math.floor((Date.now()-new Date(lastTrained).getTime())/86400000) : null;
+  document.getElementById('header-sub').innerHTML = `
+    <div style="font-size:11px;color:#555;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <span style="width:5px;height:5px;border-radius:50%;background:#4a4;display:inline-block;"></span>
+      ${profile.name}さん専属
+      <span class="mem-tag">💾 記憶あり</span>
+      ${d&&d>0?`<span style="background:#1a0a00;color:#ff4400;border-radius:4px;padding:2px 6px;font-size:9px;">🔥 ${d}日ぶり</span>`:''}
+    </div>`;
+}
+function resetAll(){
+  if(!confirm('プロフィールとチャット履歴をリセットしますか？')) return;
+  closeProfileEdit();
+  DB.del("profile"); DB.del("history");
+  profile=null; messages=[]; obStep=0; obAnswers={};
+  document.getElementById('header').style.display='none';
+  document.getElementById('tabs').style.display='none';
+  showOnboard();
+}
+
+// ── Tab switching ──────────────────────────────────────────────────────────────
+function switchTab(i){
+  currentTab=i;
+  ['tab0','tab1','tab2','tab3'].forEach((id,j)=>{
+    document.getElementById(id).classList.toggle('active',j===i);
+  });
+  const views = ['view-chat','view-log','view-rm','view-reminder'];
+  views.forEach((id,j)=>{
+    const el = document.getElementById(id);
+    if(j===i){
+      if(id==='view-chat'){
+        el.style.display='flex';
+        el.style.flexDirection='column';
+      } else {
+        el.style.display='block';
+      }
+    } else {
+      el.style.display='none';
+    }
+  });
+  if(i===0) renderChat();
+  if(i===1) renderLog();
+  if(i===2) renderRM();
+  if(i===3) renderReminder();
+}
+
+// ── Chat ───────────────────────────────────────────────────────────────────────
+let profilePanelOpen = false;
+function toggleProfilePanel(){
+  profilePanelOpen = !profilePanelOpen;
+  const panel = document.getElementById('profile-panel');
+  panel.style.display = profilePanelOpen ? 'block' : 'none';
+  if(profilePanelOpen){
+    // populate inputs with current values
+    ['name','goal','level','concern'].forEach(k=>{
+      const el = document.getElementById(`pe-${k}`);
+      if(el) el.value = profile[k]&&profile[k]!=='未設定' ? profile[k] : '';
+    });
+  }
+  // update arrow indicator
+  renderProfileBar();
+}
+function renderProfileBar(){
+  const bar = document.getElementById('profile-bar');
+  if(!bar) return;
+  bar.innerHTML = `
+    <span>🎯 ${profile.goal&&profile.goal!=='未設定'?profile.goal:'目標未設定'}</span>
+    <span>📊 ${profile.level&&profile.level!=='未設定'?profile.level:'経験未設定'}</span>
+    ${profile.concern&&profile.concern!=='未設定'?`<span>⚠️ ${profile.concern}</span>`:''}
+    <span style="margin-left:auto;color:#333;font-size:10px;">${profilePanelOpen?'▲':'▼'} 編集</span>`;
+}
+function renderChat(){
+  renderProfileBar();
+  // Messages
+  const container = document.getElementById('chat-messages');
+  container.innerHTML = messages.map(m=>`
+    <div style="display:flex;flex-direction:column;align-items:${m.role==='user'?'flex-end':'flex-start'};">
+      <div class="${m.role==='user'?'bubble-user':'bubble-ai'}">${m.content}</div>
+    </div>`).join('');
+  container.scrollTop = container.scrollHeight;
+  // Quick chips
+  const QUICK = ["今日のトレーニングメニューを作って",`${profile.goal&&profile.goal!=='未設定'?profile.goal:'筋肉をつける'}に効く食事を教えて`,"前回の続きから始めよう","ストレッチ方法を教えて"];
+  document.getElementById('quick-chips').innerHTML = QUICK.map(q=>`<button class="q-chip" onclick="sendChat('${q}')">${q}</button>`).join('');
+}
+async function sendChat(text){
+  if(aiLoading) return;
+  const msg = text || document.getElementById('chat-input').value.trim();
+  if(!msg) return;
+  document.getElementById('chat-input').value='';
+  messages.push({role:"user",content:msg});
+  aiLoading=true;
+  document.getElementById('chat-send').disabled=true;
+
+  const container = document.getElementById('chat-messages');
+  container.innerHTML += `<div style="display:flex;flex-direction:column;align-items:flex-end;"><div class="bubble-user">${msg}</div></div>`;
+  const dots = document.createElement('div');
+  dots.id='typing';
+  dots.style.cssText='display:flex;flex-direction:column;align-items:flex-start;';
+  dots.innerHTML=`<div class="bubble-ai"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
+  container.appendChild(dots);
+  container.scrollTop=container.scrollHeight;
+
+  const systemPrompt = `あなたはパーソナルAIトレーナー「IGNITE（イグナイト）」です。
+名前:${profile.name} 目標:${profile.goal} 経験:${profile.level} 悩み:${profile.concern||"特になし"}
+- ${profile.name}さんと呼びかけ個人に合わせたアドバイスをする
+- メニューは必ずセット数・回数・休憩時間を含める
+- 怪我リスクは必ず注意喚起する。栄養アドバイスも行う
+- 励まし重視。日本語でテンポよく。絵文字を自然に使う
+- 前回の会話を覚えており自然に参照する`;
+
+  try{
+    const res = await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,system:systemPrompt,messages:messages.map(m=>({role:m.role,content:m.content}))})
+    });
+    const data = await res.json();
+    const reply = data.content?.map(c=>c.text).join("") || "エラーが発生しました。";
+    messages.push({role:"assistant",content:reply});
+    DB.set("history", messages.slice(-40));
+    dots.remove();
+    container.innerHTML += `<div style="display:flex;flex-direction:column;align-items:flex-start;"><div class="bubble-ai">${reply}</div></div>`;
+  }catch{
+    dots.remove();
+    container.innerHTML += `<div style="display:flex;flex-direction:column;align-items:flex-start;"><div class="bubble-ai">接続エラーが発生しました。</div></div>`;
+  }
+  aiLoading=false;
+  document.getElementById('chat-send').disabled=false;
+  container.scrollTop=container.scrollHeight;
+}
+
+// ── Log ────────────────────────────────────────────────────────────────────────
+function renderLog(){
+  const el = document.getElementById('view-log');
+  const cats = Object.keys(exercises);
+  const calHTML = renderCalendar();
+  const listHTML = logs.length===0
+    ? `<div style="text-align:center;padding:40px 0;color:#2a2a2a;font-size:13px;">まだ記録がありません</div>`
+    : logs.map(logCardHTML).join('');
+
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div><div style="font-size:14px;font-weight:600;color:#e0e0e0;">トレーニング記録</div><div style="font-size:11px;color:#444;margin-top:2px;">${logs.length}件</div></div>
+      <div style="display:flex;gap:6px;">
+        <div style="display:flex;background:#111;border:1px solid #1c1c1c;border-radius:8px;overflow:hidden;">
+          <button onclick="setLogView('calendar')" style="background:${logView==='calendar'?'#fff':'transparent'};color:${logView==='calendar'?'#000':'#444'};border:none;padding:6px 10px;font-size:12px;cursor:pointer;">📅</button>
+          <button onclick="setLogView('list')" style="background:${logView==='list'?'#fff':'transparent'};color:${logView==='list'?'#000':'#444'};border:none;padding:6px 10px;font-size:12px;cursor:pointer;">📋</button>
+        </div>
+        <button class="btn-white" onclick="toggleLogForm()" style="padding:8px 14px;font-size:10px;">${showLogForm?'✕':'+ 追加'}</button>
+      </div>
+    </div>
+
+    ${showLogForm ? `
+    <div id="log-form" style="background:#0c0c0c;border:1px solid #1c1c1c;border-radius:12px;padding:16px;margin-bottom:14px;animation:fadeUp .2s ease;">
+      <div style="margin-bottom:10px;">
+        <span class="f-label">日付</span>
+        <input class="f-input" type="date" id="lf-date" value="${logForm.date}" onchange="logForm.date=this.value">
+      </div>
+      <div style="margin-bottom:10px;">
+        <span class="f-label">部位カテゴリ</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          ${cats.map(c=>`<button class="cat-chip${logForm.category===c?' active':''}" onclick="selectCat('${c}')">${c}</button>`).join('')}
+          <button class="cat-chip" style="border-style:dashed;color:#333;" onclick="toggleAddCat()">+ カテゴリ</button>
+        </div>
+        ${showAddCat?`<div style="display:flex;gap:8px;margin-top:6px;">
+          <input class="f-input" id="new-cat-input" placeholder="新しいカテゴリ名" onkeydown="if(event.key==='Enter')addCategory()">
+          <button class="btn-white" onclick="addCategory()" style="padding:8px 12px;font-size:10px;flex-shrink:0;">追加</button>
+        </div>`:''}
+      </div>
+      ${logForm.category?`
+      <div style="margin-bottom:10px;">
+        <span class="f-label">種目</span>
+        <div style="max-height:130px;overflow-y:auto;margin-bottom:8px;">
+          ${(exercises[logForm.category]||[]).map(name=>`
+            <div class="ex-chip${logForm.exercise===name?' selected':''}" onclick="selectEx('${name}')">
+              <span>${name}</span>
+              <div style="display:flex;align-items:center;gap:8px;">
+                ${logForm.exercise===name?'<span style="font-size:10px;">✓</span>':''}
+                <button class="del-btn" style="font-size:11px;" onclick="event.stopPropagation();deleteExercise('${logForm.category}','${name}')">✕</button>
+              </div>
+            </div>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px;">
+          <input class="f-input" id="new-ex-input" placeholder="+ ${logForm.category}の種目を追加" onkeydown="if(event.key==='Enter')addExercise()">
+          <button class="btn-white" onclick="addExercise()" style="padding:8px 12px;font-size:10px;flex-shrink:0;">追加</button>
+        </div>
+      </div>`:''}
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
+        ${[['weight','重量(kg)','60'],['reps','回数','10'],['sets','セット数','3']].map(([k,l,p])=>`
+          <div>
+            <span class="f-label">${l}</span>
+            <input class="f-input" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="${p}" value="${logForm[k]||''}" onchange="logForm.${k}=this.value">
+          </div>`).join('')}
+      </div>
+      <div style="margin-bottom:12px;">
+        <span class="f-label">メモ</span>
+        <input class="f-input" placeholder="例：調子よかった" value="${logForm.memo||''}" onchange="logForm.memo=this.value">
+      </div>
+      <button class="btn-white" onclick="addLog()" style="width:100%;padding:12px;" ${!logForm.exercise?'disabled':''}>保存する</button>
+    </div>` : ''}
+
+    <div id="log-view-content">
+      ${logView==='calendar' ? calHTML : listHTML}
+    </div>
+  `;
+  el.style.display='block';
+}
+
+function renderCalendar(){
+  const loggedDates = new Set(logs.map(l=>l.date));
+  const firstDay = new Date(calYear,calMonth,1).getDay();
+  const daysInMonth = new Date(calYear,calMonth+1,0).getDate();
+  const td = today();
+  const cells = [...Array(firstDay).fill(null), ...Array.from({length:daysInMonth},(_,i)=>i+1)];
+  const selectedLogs = selectedDate ? logs.filter(l=>l.date===selectedDate) : [];
+  const monthLabel = new Date(calYear,calMonth).toLocaleDateString("ja-JP",{year:"numeric",month:"long"});
+
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <button onclick="calPrev()" style="background:none;border:1px solid #1c1c1c;border-radius:6px;color:#555;width:28px;height:28px;cursor:pointer;font-size:14px;">‹</button>
+      <div style="font-size:12px;color:#888;letter-spacing:1px;">${monthLabel}</div>
+      <button onclick="calNext()" style="background:none;border:1px solid #1c1c1c;border-radius:6px;color:#555;width:28px;height:28px;cursor:pointer;font-size:14px;">›</button>
+    </div>
+    <div class="cal-grid" style="margin-bottom:4px;">
+      ${["日","月","火","水","木","金","土"].map(d=>`<div style="text-align:center;font-size:10px;color:#333;padding:3px 0;">${d}</div>`).join('')}
+    </div>
+    <div class="cal-grid">
+      ${cells.map((d,i)=>{
+        if(!d) return '<div></div>';
+        const ds=`${calYear}-${String(calMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+        const hasLog=loggedDates.has(ds), isToday=ds===td, isSel=ds===selectedDate;
+        return `<div class="cal-day${hasLog?' has-log':''}${isToday?' today':''}${isSel?' selected':''}" onclick="selectCalDate('${ds}')">
+          <span class="cal-num">${d}</span>
+          ${hasLog&&!isSel?'<span class="cal-dot"></span>':''}
+        </div>`;
+      }).join('')}
+    </div>
+    ${selectedDate?`
+    <div style="margin-top:14px;animation:fadeUp .2s ease;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-size:11px;color:#666;">${new Date(selectedDate).toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short"})} <span style="color:#333;font-size:10px;">${selectedLogs.length}件</span></div>
+        <button class="btn-white" onclick="openAddForDate('${selectedDate}')" style="padding:5px 12px;font-size:10px;">+ この日に追加</button>
+      </div>
+      ${selectedLogs.length===0
+        ?'<div style="font-size:12px;color:#2a2a2a;text-align:center;padding:12px 0;">記録なし — 上のボタンから追加できます</div>'
+        :selectedLogs.map(logCardHTML).join('')}
+    </div>`:''}
+  `;
+}
+
+function logCardHTML(log){
+  return `<div class="log-item">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
+          ${log.category?`<span style="font-size:9px;background:#1a1a1a;color:#666;border-radius:4px;padding:2px 7px;">${log.category}</span>`:''}
+          <span style="font-size:13px;font-weight:600;color:#e0e0e0;">${log.exercise}</span>
+        </div>
+        <div style="display:flex;gap:10px;font-size:11px;color:#555;flex-wrap:wrap;">
+          <span>📅 ${log.date}</span>
+          ${log.weight?`<span>⚖️ ${log.weight}kg</span>`:''}
+          ${log.reps?`<span>× ${log.reps}回</span>`:''}
+          ${log.sets?`<span>🔁 ${log.sets}セット</span>`:''}
+        </div>
+        ${log.memo?`<div style="font-size:11px;color:#3a3a3a;margin-top:5px;">📝 ${log.memo}</div>`:''}
+      </div>
+      <button class="del-btn" onclick="deleteLog(${log.id})">✕</button>
+    </div>
+  </div>`;
+}
+
+function setLogView(v){ logView=v; renderLog(); }
+function toggleLogForm(){ showLogForm=!showLogForm; renderLog(); }
+function toggleAddCat(){ showAddCat=!showAddCat; renderLog(); }
+function selectCat(cat){ logForm.category=cat; logForm.exercise=''; renderLog(); }
+function selectEx(name){ logForm.exercise=name; renderLog(); }
+function selectCalDate(ds){ selectedDate=selectedDate===ds?null:ds; renderLog(); }
+function calPrev(){ if(calMonth===0){calMonth=11;calYear--;}else calMonth--; renderLog(); }
+function calNext(){ if(calMonth===11){calMonth=0;calYear++;}else calMonth++; renderLog(); }
+function openAddForDate(ds){ logForm.date=ds; showLogForm=true; renderLog(); setTimeout(()=>document.getElementById('log-form')?.scrollIntoView({behavior:'smooth'}),100); }
+
+function addLog(){
+  if(!logForm.exercise) return;
+  // get latest values from inputs
+  const d = document.getElementById('lf-date')?.value || logForm.date;
+  logForm.date = d;
+  const newLog = {id:Date.now(),...logForm};
+  logs.unshift(newLog); DB.set("logs",logs);
+  lastTrained=today(); DB.set("last_trained",lastTrained);
+  logForm={date:today(),category:logForm.category,exercise:"",sets:"",reps:"",weight:"",memo:""};
+  showLogForm=false; showNotif("記録を保存しました ✓"); updateHeader(); renderLog();
+}
+function deleteLog(id){ logs=logs.filter(l=>l.id!==id); DB.set("logs",logs); renderLog(); }
+function addExercise(){
+  const inp=document.getElementById('new-ex-input'); if(!inp||!inp.value.trim()) return;
+  const name=inp.value.trim();
+  if(!exercises[logForm.category]) exercises[logForm.category]=[];
+  exercises[logForm.category].push(name);
+  DB.set("exercises",exercises); showNotif("種目を追加しました ✓"); renderLog();
+}
+function deleteExercise(cat,name){
+  exercises[cat]=exercises[cat].filter(e=>e!==name);
+  if(logForm.exercise===name) logForm.exercise='';
+  DB.set("exercises",exercises); renderLog();
+}
+function addCategory(){
+  const inp=document.getElementById('new-cat-input'); if(!inp||!inp.value.trim()) return;
+  const name=inp.value.trim();
+  if(exercises[name]) return;
+  exercises[name]=[]; DB.set("exercises",exercises);
+  logForm.category=name; showAddCat=false; showNotif("カテゴリを追加しました ✓"); renderLog();
+}
+
+// ── RM Calculator ──────────────────────────────────────────────────────────────
+let rmW='', rmR='', rmTarget='';
+function renderRM(){
+  const el = document.getElementById('view-rm');
+  const oneRM = rmW&&rmR ? Math.round(parseFloat(rmW)*(1+parseFloat(rmR)/30)) : null;
+  const RM_PCT=[100,95,93,90,87,85,83,80,77,75];
+  const reverseReps = oneRM&&rmTarget ? Math.max(1,Math.round(30*(oneRM/parseFloat(rmTarget)-1))) : null;
+  const GOALS=[
+    {label:"筋力向上",rep:"1〜5",set:"3〜5",rest:"3〜5分",pct:"85〜100%"},
+    {label:"筋肥大",rep:"6〜12",set:"3〜4",rest:"60〜90秒",pct:"67〜85%"},
+    {label:"筋持久力",rep:"15〜20",set:"2〜3",rest:"30〜60秒",pct:"50〜67%"},
+  ];
+
+  el.innerHTML = `
+    <div style="font-size:14px;font-weight:600;color:#e0e0e0;margin-bottom:4px;">RM計算機</div>
+    <div style="font-size:11px;color:#444;margin-bottom:14px;">Epley式で1RMを推定します</div>
+    <div style="display:flex;background:#111;border:1px solid #1c1c1c;border-radius:10px;overflow:hidden;margin-bottom:16px;">
+      <button onclick="setRMMode('estimate')" style="flex:1;background:${rmMode==='estimate'?'#fff':'transparent'};color:${rmMode==='estimate'?'#000':'#444'};border:none;padding:10px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:${rmMode==='estimate'?600:400};">1RM推定</button>
+      <button onclick="setRMMode('reverse')" style="flex:1;background:${rmMode==='reverse'?'#fff':'transparent'};color:${rmMode==='reverse'?'#000':'#444'};border:none;padding:10px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:${rmMode==='reverse'?600:400};">逆算</button>
+    </div>
+
+    ${rmMode==='estimate'?`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+      <div><span class="f-label">重量 (kg)</span><input class="f-input" type="number" inputmode="decimal" placeholder="80" value="${rmW}" oninput="rmW=this.value;renderRM()"></div>
+      <div><span class="f-label">回数 (rep)</span><input class="f-input" type="number" inputmode="numeric" placeholder="8" value="${rmR}" oninput="rmR=this.value;renderRM()"></div>
+    </div>
+    ${oneRM?`
+    <div class="rm-result">
+      <div style="font-size:11px;color:#444;letter-spacing:2px;margin-bottom:6px;text-transform:uppercase;">推定 1RM</div>
+      <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:14px;">
+        <span class="rm-big">${oneRM}</span><span style="font-size:16px;color:#555;">kg</span>
+      </div>
+      <div style="font-size:10px;color:#333;letter-spacing:2px;margin-bottom:8px;text-transform:uppercase;">1〜10RM 早見表</div>
+      <div class="rm-grid">
+        ${RM_PCT.map((pct,i)=>`
+          <div class="rm-cell${i===0?' top':''}">
+            <div style="font-size:9px;color:#444;margin-bottom:3px;">${i+1}RM</div>
+            <div style="font-size:13px;font-weight:600;color:${i===0?'#fff':'#ccc'};">${Math.round(oneRM*pct/100*2)/2}kg</div>
+            <div style="font-size:9px;color:#333;margin-top:1px;">${pct}%</div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="rm-result">
+      <div style="font-size:10px;color:#333;letter-spacing:2px;margin-bottom:12px;text-transform:uppercase;">目的別 推奨セット</div>
+      ${GOALS.map(g=>`
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #1a1a1a;">
+          <div style="font-size:11px;font-weight:600;color:#888;width:60px;flex-shrink:0;">${g.label}</div>
+          <div style="flex:1;">
+            <div style="display:flex;gap:8px;font-size:11px;color:#555;flex-wrap:wrap;">
+              <span>🔁 ${g.rep}回</span><span>× ${g.set}セット</span><span>⏱ ${g.rest}</span>
+            </div>
+            <div style="font-size:10px;color:#333;margin-top:3px;">目安: ${g.pct} × ${oneRM}kg</div>
+          </div>
+        </div>`).join('')}
+    </div>`
+    :'<div style="text-align:center;padding:32px 0;color:#2a2a2a;font-size:13px;">重量と回数を入力してください</div>'}`
+    :`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+      <div><span class="f-label">現在の重量 (kg)</span><input class="f-input" type="number" inputmode="decimal" placeholder="80" value="${rmW}" oninput="rmW=this.value;renderRM()"></div>
+      <div><span class="f-label">その時の回数</span><input class="f-input" type="number" inputmode="numeric" placeholder="8" value="${rmR}" oninput="rmR=this.value;renderRM()"></div>
+    </div>
+    ${oneRM?`<div style="background:#111;border:1px solid #1c1c1c;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+      <span style="font-size:11px;color:#444;">推定1RM:</span>
+      <span style="font-size:14px;font-weight:700;color:#fff;font-family:'Bebas Neue',sans-serif;">${oneRM} kg</span>
+    </div>`:''}
+    <div style="margin-bottom:14px;">
+      <span class="f-label">目標重量 (kg)</span>
+      <input class="f-input" type="number" inputmode="decimal" placeholder="90" value="${rmTarget}" oninput="rmTarget=this.value;renderRM()">
+    </div>
+    ${reverseReps?`
+    <div class="rm-result" style="text-align:center;">
+      <div style="font-size:11px;color:#444;letter-spacing:2px;margin-bottom:8px;text-transform:uppercase;">${rmTarget}kg で挙げるには</div>
+      <div style="display:flex;align-items:baseline;justify-content:center;gap:6px;margin-bottom:10px;">
+        <span class="rm-big">${reverseReps}</span><span style="font-size:18px;color:#555;">回</span>
+      </div>
+      <div style="font-size:11px;color:#333;">1RMの ${Math.round(parseFloat(rmTarget)/oneRM*100)}% に相当します</div>
+    </div>`
+    :(oneRM?'<div style="text-align:center;padding:20px 0;color:#2a2a2a;font-size:13px;">目標重量を入力してください</div>':'<div style="text-align:center;padding:20px 0;color:#2a2a2a;font-size:13px;">現在の重量と回数を入力してください</div>')}
+    `}
+  `;
+  el.style.display='block';
+}
+function setRMMode(m){ rmMode=m; renderRM(); }
+
+// ── Reminder ───────────────────────────────────────────────────────────────────
+let remDays=2;
+function renderReminder(){
+  const el = document.getElementById('view-reminder');
+  const d = lastTrained ? Math.floor((Date.now()-new Date(lastTrained).getTime())/86400000) : null;
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div>
+        <div style="font-size:14px;font-weight:600;color:#e0e0e0;">リマインダー</div>
+        <div style="font-size:11px;color:#444;margin-top:2px;">${lastTrained?`最終: ${lastTrained}`:'まだ記録なし'}</div>
+      </div>
+      <button class="btn-white" onclick="toggleRemForm()" style="padding:8px 14px;font-size:10px;">${showRemForm?'✕ 閉じる':'+ 追加'}</button>
+    </div>
+
+    ${d!==null?`<div class="status-card" style="background:${d>=3?'#1a0800':'#0a1a0a'};border:1px solid ${d>=3?'#3a1500':'#1a3a1a'};">
+      <div style="font-size:22px;">${d>=3?'🔥':'💪'}</div>
+      <div>
+        <div style="font-size:13px;font-weight:600;color:${d>=3?'#ff6600':'#6dcc78'};">${d===0?'今日トレーニングしました！':`${d}日間休んでいます`}</div>
+        <div style="font-size:11px;color:#444;margin-top:2px;">${d>=3?'そろそろ動こう！':'いい調子！続けよう'}</div>
+      </div>
+    </div>`:''}
+
+    ${showRemForm?`
+    <div style="background:#0f0f0f;border:1px solid #1c1c1c;border-radius:12px;padding:16px;margin-bottom:14px;animation:fadeUp .2s ease;">
+      <div style="margin-bottom:10px;">
+        <span class="f-label">メッセージ</span>
+        <input class="f-input" id="rem-msg" placeholder="例：そろそろ動こう！">
+      </div>
+      <div style="margin-bottom:14px;">
+        <span class="f-label">何日サボったら通知？</span>
+        <div style="display:flex;gap:6px;">
+          ${[1,2,3,5,7].map(n=>`<button onclick="remDays=${n};renderReminder()" style="background:${remDays===n?'#fff':'#111'};color:${remDays===n?'#000':'#444'};border:1px solid ${remDays===n?'#fff':'#222'};border-radius:8px;padding:7px 10px;font-size:12px;cursor:pointer;font-family:inherit;">${n}日</button>`).join('')}
+        </div>
+      </div>
+      <button class="btn-white" onclick="addReminder()" style="width:100%;padding:12px;">設定する</button>
+    </div>`:''}
+
+    ${reminders.length===0
+      ?'<div style="text-align:center;padding:40px 0;color:#2a2a2a;font-size:13px;">リマインダーが設定されていません</div>'
+      :reminders.map(r=>`
+        <div style="background:#0f0f0f;border:1px solid #1a1a1a;border-radius:10px;padding:14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;">
+          <div style="font-size:18px;">🔔</div>
+          <div style="flex:1;">
+            <div style="font-size:13px;color:#e0e0e0;margin-bottom:3px;">${r.message}</div>
+            <div style="font-size:11px;color:#444;">${r.days}日間休んだら通知</div>
+          </div>
+          <button class="del-btn" onclick="deleteReminder(${r.id})">✕</button>
+        </div>`).join('')}
+  `;
+  el.style.display='block';
+}
+function toggleRemForm(){ showRemForm=!showRemForm; renderReminder(); }
+function addReminder(){
+  const msg=document.getElementById('rem-msg')?.value.trim(); if(!msg) return;
+  reminders.push({id:Date.now(),message:msg,days:remDays});
+  DB.set("reminders",reminders); showRemForm=false; showNotif("リマインダーを設定しました ✓"); renderReminder();
+}
+function deleteReminder(id){ reminders=reminders.filter(r=>r.id!==id); DB.set("reminders",reminders); renderReminder(); }
+
+// ── Notification ───────────────────────────────────────────────────────────────
+let notifTimer=null;
+function showNotif(msg){
+  let el=document.querySelector('.notif'); if(el) el.remove();
+  el=document.createElement('div'); el.className='notif'; el.textContent=msg;
+  document.body.appendChild(el);
+  if(notifTimer) clearTimeout(notifTimer);
+  notifTimer=setTimeout(()=>el.remove(),4000);
+}
+</script>
+
+</body>
+</html>
